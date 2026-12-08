@@ -1,38 +1,15 @@
-<!DOCTYPE html>
-<html>
-
-<head>
-    <meta charset="utf-8">
-    <title class="textPreview">RDF Preview</title>
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
-    <script type="text/javascript" src="js/xss.js"></script>
-    <script src="lib/jquery.i18n.js"></script>
-    <script src="lib/jquery.i18n.messagestore.js"></script>
-    <script src="lib/jquery.i18n.language.js"></script>
-    <script type="text/javascript" src="js/retriever.js"></script>
-    <!-- Latest compiled and minified CSS -->
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css"
-        integrity="sha384-HSMxcRTRxnN+Bdg0JdbxYKrThecOKuH5zCYotlSAcp1+c8xmyTe9GYg1l9a69psu" crossorigin="anonymous">
-    <!-- Optional theme -->
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap-theme.min.css"
-        integrity="sha384-6pzBo3FDv/PJ8r2KRkGHifhEocL+1X2rVCTTkUfGk7/0pbek5mMa1upzvWbrUbOZ" crossorigin="anonymous">
-    <link type="text/css" rel="stylesheet" href="css/preview.css" />
-    <!-- some external lib-->
-    <!-- <script src="https://cdn.jsdelivr.net/npm/x_ite@9.5.2/dist/x_ite.min.js"></script> -->
-</head>
-
-<body class="container">
-    <main><img id='logo' alt='Site Logo'>
-        <h1 class="page-title rdfPreview">RDF Preview</h1>
-        <div class='preview-container'>
-            <div class='preview-header'></div>
-            <div class='preview'>
-                <!-- some div for the content -->
-                <div id="content">RDF preview content will appear here.</div>
-            </div>
-        </div>
-    </main>
-    <script type="text/javascript" src="js/rdfview.js"></script>
-</body>
-
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="View and explore RDF files hosted by Dataverse." />
+    <title>RDF Preview</title>
+    <script type="module" crossorigin src="./js/rdf.js"></script>
+    <link rel="stylesheet" crossorigin href="./css/rdf.css">
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to preview this RDF file.</noscript>
+    <div id="root"></div>
+  </body>
 </html>
