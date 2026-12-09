@@ -1,0 +1,10 @@
+name: RDF-Previewer
+checkdir: ./src
+checksum: adef774a5309bab475f18cb2dcc659c33f7bc572406bfaa59f60947caa0c5094
+build:
+- npm install
+- npm run build
+files:
+- ./dist/js/rdf.js
+- ./dist/css/rdf.css
+- ./dist/RDFPreview.html
