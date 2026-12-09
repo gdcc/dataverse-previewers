@@ -12,6 +12,9 @@ const tabs = [
   { id: 'graph', label: 'Graph' },
 ];
 
+/** 
+ * @description RDF previewer component with tabs for Resources, Source, and Graph views.
+ */
 export default function RDFPreviewer() {
   const [source, setSource] = useState('');
   const [contentType, setContentType] = useState('');

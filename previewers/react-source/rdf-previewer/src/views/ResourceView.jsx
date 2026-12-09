@@ -2,6 +2,11 @@ import { useMemo, useState } from 'react';
 
 import { blankNodeChildren, groupBySubject, termLabel } from '../core/model';
 
+/**
+ * @description Combines statements about a subject into a single card. 
+ * Shows subject cards with shortened IRIs, linked resources, literals,
+  and nested blank nodes. Provides links to local subjects and external resources.
+ */
 export default function ResourceView({ quads, prefixes }) {
   const [filter, setFilter] = useState('');
   const allGroups = useMemo(() => groupBySubject(quads), [quads]);

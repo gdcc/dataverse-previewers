@@ -48,6 +48,8 @@ export async function resolveDataverseFile(search = window.location.search) {
     }
   }
 
+  /* Fallback to direct siteUrl and fileid parameters if callback is not provided. */
+
   const siteUrl = withoutTrailingSlash(params.get('siteUrl') ?? '');
   const fileId = params.get('fileid') ?? '';
   if (!siteUrl || !fileId) {
@@ -62,6 +64,8 @@ export async function resolveDataverseFile(search = window.location.search) {
 
 export async function fetchDataverseText() {
   const file = await resolveDataverseFile();
+
+  /* get the file contents (text)*/
   const response = await fetch(file.url, { credentials: 'include' });
   if (!response.ok) {
     throw new Error(`Could not retrieve the RDF file (${response.status}).`);

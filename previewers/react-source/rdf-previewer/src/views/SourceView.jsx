@@ -6,6 +6,9 @@ function highlight(line) {
   return Prism.highlight(line || ' ', Prism.languages.turtle, 'turtle');
 }
 
+/**
+ * @description Syntax-highlighted Turtle/RDF with inline parse errors.
+ */
 export default function SourceView({ source, errors }) {
   const lines = useMemo(() => source.split('\n'), [source]);
   const errorsByLine = useMemo(() => {

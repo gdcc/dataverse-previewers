@@ -1,5 +1,7 @@
 @import 'prismjs/themes/prism.css';
 
+/* Global */
+
 :root {
   color: #24303a;
   background: #f5f7f8;
@@ -20,6 +22,8 @@ button,
 input {
   font: inherit;
 }
+
+/* RDFPreviewer */
 
 .rdf-app {
   width: min(1200px, 100%);
@@ -73,6 +77,8 @@ input {
   color: #a3231b;
   background: #fff3f1;
 }
+
+/* Tab navigation and shared view */
 
 .tabs {
   display: flex;
@@ -146,6 +152,8 @@ input {
   border-color: #0d83a8;
   box-shadow: 0 0 0 3px rgba(13, 131, 168, 0.14);
 }
+
+/* SourceView */
 
 .diagnostics {
   margin: 14px 18px 0;
@@ -231,6 +239,8 @@ input {
 .token.keyword {
   color: #7a3eab;
 }
+
+/* ResourceView */
 
 .view-help {
   margin: 12px 18px;
@@ -321,6 +331,8 @@ input {
   font-family: "SFMono-Regular", Consolas, monospace;
 }
 
+/* GraphView */
+
 .graph-frame {
   margin: 0 18px 24px;
   border: 1px solid #dce4e7;
@@ -363,6 +375,8 @@ input {
   text-anchor: middle;
 }
 
+/* Loading, error, and empty states */
+
 .empty-state,
 .status {
   padding: 60px 24px;
@@ -391,6 +405,8 @@ input {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+/* Responsive layout */
 
 @media (max-width: 640px) {
   .rdf-app {

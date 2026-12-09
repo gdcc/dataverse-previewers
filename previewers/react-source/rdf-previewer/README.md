@@ -13,6 +13,18 @@ RDF parsing and the source model are powered by N3. The application is built wit
 Vite and produces the stable `RDFPreview.html`, `rdf.js`, and `rdf.css` files
 configured in `previewer-meta.yml`.
 
+Note that the formats are limited to what the N3 library can parse, so it is Turtle and other formats (N-Triple, N-Quads, TriG) but no RDF/XML or JSON-LD support yet!
+
+## Design
+
+The React-independent logic lives in `src/core/`:
+
+- `dataverse.js` resolves callback or direct parameters and retrieves the file.
+- `parse.js` parses RDF with N3 and returns quads, prefixes, and diagnostics.
+- `model.js` groups resources, formats RDF terms, and builds graph data.
+- `model.test.js` verifies the parser/model behavior.
+
+
 ## Development
 
 ```bash

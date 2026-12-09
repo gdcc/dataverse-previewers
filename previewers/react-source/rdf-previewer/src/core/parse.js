@@ -8,6 +8,7 @@ function parserFormat(contentType) {
 }
 
 function diagnosticFromError(error) {
+  // extracts a source line number from an N3 parser error message
   const lineMatch = error?.message?.match(/line\s+(\d+)(?:\s+at|[,:])/i);
   const contextLine = error?.context?.line;
   return {

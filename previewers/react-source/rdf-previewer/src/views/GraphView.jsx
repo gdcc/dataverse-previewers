@@ -6,6 +6,11 @@ const WIDTH = 900;
 const HEIGHT = 560;
 const MAX_NODES = 60;
 
+/**
+ * @description Renders an interactive graph view of RDF triples.
+ * Provides a filterable graph overview for exploring relationships without
+ * overwhelming the view when an RDF file contains many nodes.
+ */
 export default function GraphView({ quads, prefixes }) {
   const [filter, setFilter] = useState('');
   const graph = useMemo(() => buildGraph(quads), [quads]);
