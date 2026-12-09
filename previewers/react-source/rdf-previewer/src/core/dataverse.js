@@ -59,7 +59,10 @@ export async function resolveDataverseFile(search = window.location.search) {
   let url = `${siteUrl}/api/access/datafile/${encodeURIComponent(fileId)}?gbrecs=true`;
   const apiToken = params.get('apiToken') ?? params.get('key') ?? '';
   url = addSearchParam(url, 'key', apiToken);
-  return { url, fileId };
+  return {
+    url,
+    fileId,
+  };
 }
 
 export async function fetchDataverseText() {
@@ -70,9 +73,13 @@ export async function fetchDataverseText() {
   if (!response.ok) {
     throw new Error(`Could not retrieve the RDF file (${response.status}).`);
   }
+
+  const text = await response.text();
+  const headerSize = Number.parseInt(response.headers.get('content-length') ?? '', 10);
   return {
-    text: await response.text(),
+    text,
     fileId: file.fileId,
-    contentType: response.headers.get('content-type') ?? '',
+    contentType: (response.headers.get('content-type') ?? '').split(';', 1)[0].trim(),
+    size: Number.isFinite(headerSize) ? headerSize : new Blob([text]).size,
   };
 }

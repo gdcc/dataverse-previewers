@@ -18,7 +18,7 @@ const tabs = [
 export default function RDFPreviewer() {
   const [source, setSource] = useState('');
   const [contentType, setContentType] = useState('');
-  const [fileId, setFileId] = useState('');
+  const [fileSize, setFileSize] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('source');
@@ -30,7 +30,7 @@ export default function RDFPreviewer() {
         if (!cancelled) {
           setSource(result.text);
           setContentType(result.contentType);
-          setFileId(result.fileId);
+          setFileSize(result.size);
         }
       })
       .catch((reason) => {
@@ -56,7 +56,14 @@ export default function RDFPreviewer() {
       <header className="app-header">
         <div>
           <p className="eyebrow">Dataverse RDF Previewer</p>
-          <h1>RDF file{fileId ? ` ${fileId}` : ''}</h1>
+          <h1>
+            RDF file{' '}
+            {(contentType || fileSize !== null) && (
+              <span className="file-details">
+                {[contentType, formatFileSize(fileSize)].filter(Boolean).join(' · ')}
+              </span>
+            )}
+          </h1>
         </div>
         {parsed && (
           <div className="summary" aria-label="RDF file summary">
@@ -108,4 +115,18 @@ function Status({ title, message, isError = false }) {
       <p>{message}</p>
     </section>
   );
+}
+
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes)) return '';
+  if (bytes < 1024) return `${bytes} B`;
+
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let value = bytes / 1024;
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+  return `${value.toFixed(value >= 10 ? 1 : 2)} ${units[unitIndex]}`;
 }
