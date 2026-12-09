@@ -21,7 +21,7 @@ export default function RDFPreviewer() {
   const [fileSize, setFileSize] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('source');
+  const [activeTab, setActiveTab] = useState('resources');
 
   useEffect(() => {
     let cancelled = false;
@@ -50,6 +50,10 @@ export default function RDFPreviewer() {
     () => (source ? parseRdf(source, { contentType }) : null),
     [source, contentType],
   );
+
+  useEffect(() => {
+    if (parsed?.errors.length) setActiveTab('source');
+  }, [parsed]);
 
   return (
     <main className="rdf-app">
