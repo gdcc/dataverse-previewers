@@ -15,12 +15,34 @@ configured in `previewer-meta.yml`.
 
 Note that the formats are limited to what the N3 library can parse, so it is Turtle and other formats (N-Triple, N-Quads, TriG) but no RDF/XML or JSON-LD support yet!
 
+## Large files
+
+The response is decoded and parsed incrementally in an inline Web Worker, keeping
+the UI responsive without requiring an extra deployed worker file. Quads are loaded
+into an N3 Store in that worker; reading stops and the response stream is cancelled
+at **200,000 distinct quads**. The header shows loading progress, the loaded count,
+and whether this limit was reached. Closing the preview terminates the worker.
+
+Resources and Graph receive only the **first 10,000 distinct quads**; filtering
+applies to that subset. Blank nodes expand only at their first reference and at most
+seven levels deep to avoid repeated or excessively deep rendering. The graph also
+retains its 60-node overview limit.
+
+Source preserves the original text, but stops retaining it at approximately 10,000
+quads (rounded to a parsing chunk), 10,000 lines, or 1,000,000 characters, whichever
+comes first. A notice identifies partial source previews. Parse errors stop loading
+and show diagnostics for the original file, including errors outside the retained
+source. Syntax beyond the 100,000-quad loading limit is not validated. Use a full RDF
+tool for complete exploration of larger files.
+
 ## Design
 
 The React-independent logic lives in `src/core/`:
 
 - `dataverse.js` resolves callback or direct parameters and retrieves the file.
 - `parse.js` parses RDF with N3 and returns quads, prefixes, and diagnostics.
+- `load.js` streams decoded RDF into a capped Store and prepares bounded view data.
+- `rdf.worker.js` retrieves and parses the file off the main thread.
 - `model.js` groups resources, formats RDF terms, and builds graph data.
 - `model.test.js` verifies the parser/model behavior.
 

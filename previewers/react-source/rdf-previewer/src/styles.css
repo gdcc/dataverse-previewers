@@ -86,6 +86,26 @@ input {
   background: #fff3f1;
 }
 
+.loading-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  color: #526773;
+}
+
+.loading-status .spinner {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.preview-status {
+  margin: 0 0 14px;
+  color: #526773;
+  font-size: 0.85rem;
+}
+
 /* Tab navigation and shared view */
 
 .tabs {

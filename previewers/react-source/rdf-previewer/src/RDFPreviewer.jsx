@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { DataFactory } from 'n3';
 
-import { fetchDataverseText } from './core/dataverse';
-import { parseRdf } from './core/parse';
+import RdfWorker from './core/rdf.worker.js?worker&inline';
 import GraphView from './views/GraphView';
 import ResourceView from './views/ResourceView';
 import SourceView from './views/SourceView';
@@ -16,7 +16,8 @@ const tabs = [
  * @description RDF previewer component with tabs for Resources, Source, and Graph views.
  */
 export default function RDFPreviewer() {
-  const [source, setSource] = useState('');
+  const [parsed, setParsed] = useState(null);
+  const [progress, setProgress] = useState({ quads: 0, bytes: 0 });
   const [contentType, setContentType] = useState('');
   const [fileSize, setFileSize] = useState(null);
   const [error, setError] = useState('');
@@ -24,36 +25,40 @@ export default function RDFPreviewer() {
   const [activeTab, setActiveTab] = useState('resources');
 
   useEffect(() => {
-    let cancelled = false;
-    fetchDataverseText()
-      .then((result) => {
-        if (!cancelled) {
-          setSource(result.text);
-          setContentType(result.contentType);
-          setFileSize(result.size);
+    let worker;
+    function fail(message) {
+      setError(message);
+      setLoading(false);
+      worker?.terminate();
+    }
+    try {
+      worker = new RdfWorker();
+      worker.onmessage = ({ data }) => {
+        if (data.type === 'metadata') {
+          setContentType(data.contentType);
+          setFileSize(data.size);
+        } else if (data.type === 'progress') {
+          setProgress(data);
+        } else if (data.type === 'done') {
+          setParsed({ ...data, quads: data.quads.map((quad) => DataFactory.fromQuad(quad)) });
+          setFileSize(data.size);
+          if (data.errors.length) setActiveTab('source');
+          setLoading(false);
+          worker.terminate();
+        } else if (data.type === 'error') {
+          fail(data.message);
         }
-      })
-      .catch((reason) => {
-        if (!cancelled) {
-          setError(reason instanceof Error ? reason.message : 'Unable to load the RDF file.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      };
+      worker.onerror = () => fail('The RDF background loader failed.');
+      worker.onmessageerror = () => fail('Could not read the RDF background loader result.');
+      worker.postMessage({ search: window.location.search });
+    } catch (reason) {
+      fail(reason instanceof Error ? reason.message : 'Unable to start the RDF background loader.');
+    }
     return () => {
-      cancelled = true;
+      worker?.terminate();
     };
   }, []);
-
-  const parsed = useMemo(
-    () => (source ? parseRdf(source, { contentType }) : null),
-    [source, contentType],
-  );
-
-  useEffect(() => {
-    if (parsed?.errors.length) setActiveTab('source');
-  }, [parsed]);
 
   return (
     <main className="rdf-app">
@@ -71,7 +76,7 @@ export default function RDFPreviewer() {
         </div>
         {parsed && (
           <div className="summary" aria-label="RDF file summary">
-            <span><strong>{parsed.quads.length.toLocaleString()}</strong> quads</span>
+            <span><strong>{parsed.totalQuads.toLocaleString()}</strong> quads loaded</span>
             <span className={parsed.errors.length ? 'summary-error' : ''}>
               <strong>{parsed.errors.length}</strong> parse errors
             </span>
@@ -79,10 +84,24 @@ export default function RDFPreviewer() {
         )}
       </header>
 
-      {loading && <Status title="Loading RDF file" message="Retrieving the file from Dataverse…" />}
+      {loading && (
+        <div className="loading-status" role="status">
+          <span className="spinner" aria-hidden="true" />
+          <span>
+            Loading RDF file… {progress.quads.toLocaleString()} / 100,000 quads
+            {progress.bytes > 0 && ` · ${formatFileSize(progress.bytes)} received`}
+          </span>
+        </div>
+      )}
       {!loading && error && <Status title="Could not load RDF" message={error} isError />}
-      {!loading && !error && (
+      {!loading && !error && parsed && (
         <>
+          <p className="preview-status" role="status">
+            {parsed.truncated && 'Loading stopped at the 100,000-quad preview limit. '}
+            Showing {parsed.quads.length.toLocaleString()} of {parsed.totalQuads.toLocaleString()} loaded quads.
+            {parsed.totalQuads > parsed.quads.length && ' Views are limited to 10,000 quads.'}
+            {parsed.errors.length > 0 && ' Loading stopped because of an RDF syntax error.'}
+          </p>
           <nav className="tabs" aria-label="RDF preview views">
             {tabs.map((tab) => (
               <button
@@ -97,7 +116,13 @@ export default function RDFPreviewer() {
             ))}
           </nav>
           <section className="view-panel">
-            {activeTab === 'source' && <SourceView source={source} errors={parsed.errors} />}
+            {activeTab === 'source' && (
+              <SourceView
+                source={parsed.source}
+                errors={parsed.errors}
+                truncated={parsed.sourceTruncated}
+              />
+            )}
             {activeTab === 'resources' && (
               <ResourceView quads={parsed.quads} prefixes={parsed.prefixes} />
             )}

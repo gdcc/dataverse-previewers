@@ -9,7 +9,7 @@ function highlight(line) {
 /**
  * @description Syntax-highlighted Turtle/RDF with inline parse errors.
  */
-export default function SourceView({ source, errors }) {
+export default function SourceView({ source, errors, truncated }) {
   const lines = useMemo(() => source.split('\n'), [source]);
   const errorsByLine = useMemo(() => {
     const result = new Map();
@@ -30,13 +30,24 @@ export default function SourceView({ source, errors }) {
         )}
       </div>
 
+      {truncated && (
+        <p className="view-help">
+          Partial source preview: limited to approximately 10,000 quads, 10,000 lines,
+          or 1,000,000 characters, whichever comes first. The last statement may be incomplete.
+          Loading also stops on syntax errors.
+          Diagnostics refer to line numbers in the original file.
+        </p>
+      )}
+
       {errors.length > 0 && (
         <div className="diagnostics" role="alert">
           <strong>RDF syntax needs attention</strong>
           <ul>
             {errors.map((error, index) => (
               <li key={`${error.line}-${index}`}>
-                <a href={`#source-line-${error.line}`}>Line {error.line}</a>: {error.message}
+                {error.line <= lines.length
+                  ? <a href={`#source-line-${error.line}`}>Line {error.line}</a>
+                  : <>Line {error.line} (outside source preview)</>}: {error.message}
               </li>
             ))}
           </ul>

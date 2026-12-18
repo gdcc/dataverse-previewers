@@ -33,7 +33,7 @@ async function resolveCallback(url) {
   };
 }
 
-export async function resolveDataverseFile(search = window.location.search) {
+export async function resolveDataverseFile(search) {
   const params = new URLSearchParams(search);
   const callback = params.get('callback');
 
@@ -65,21 +65,21 @@ export async function resolveDataverseFile(search = window.location.search) {
   };
 }
 
-export async function fetchDataverseText() {
-  const file = await resolveDataverseFile();
+export async function fetchDataverseResponse(search) {
+  const file = await resolveDataverseFile(search);
 
-  /* get the file contents (text)*/
   const response = await fetch(file.url, { credentials: 'include' });
   if (!response.ok) {
     throw new Error(`Could not retrieve the RDF file (${response.status}).`);
   }
 
-  const text = await response.text();
+  if (!response.body) {
+    throw new Error('The RDF response does not provide a readable stream.');
+  }
   const headerSize = Number.parseInt(response.headers.get('content-length') ?? '', 10);
   return {
-    text,
-    fileId: file.fileId,
+    response,
     contentType: (response.headers.get('content-type') ?? '').split(';', 1)[0].trim(),
-    size: Number.isFinite(headerSize) ? headerSize : new Blob([text]).size,
+    size: Number.isFinite(headerSize) ? headerSize : null,
   };
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { blankNodeChildren, groupBySubject, termLabel } from '../core/model';
+import { groupBySubject, termLabel } from '../core/model';
 
 /**
  * @description Combines statements about a subject into a single card. 
@@ -10,6 +10,19 @@ import { blankNodeChildren, groupBySubject, termLabel } from '../core/model';
 export default function ResourceView({ quads, prefixes }) {
   const [filter, setFilter] = useState('');
   const allGroups = useMemo(() => groupBySubject(quads), [quads]);
+  const subjectGroups = useMemo(
+    () => new Map(allGroups.map((group) => [group.term.id, group])),
+    [allGroups],
+  );
+  const blankNodeParents = useMemo(() => {
+    const parents = new Map();
+    for (const quad of quads) {
+      if (quad.object.termType === 'BlankNode' && !parents.has(quad.object.id)) {
+        parents.set(quad.object.id, quad);
+      }
+    }
+    return parents;
+  }, [quads]);
   const subjectIds = useMemo(() => new Set(allGroups.map((group) => group.term.id)), [allGroups]);
   const topLevelGroups = useMemo(() => {
     const referencedBlankNodes = new Set(
@@ -57,7 +70,8 @@ export default function ResourceView({ quads, prefixes }) {
             key={group.term.id}
             group={group}
             prefixes={prefixes}
-            quads={quads}
+            subjectGroups={subjectGroups}
+            blankNodeParents={blankNodeParents}
             subjectIds={subjectIds}
           />
         ))}
@@ -70,7 +84,8 @@ export default function ResourceView({ quads, prefixes }) {
 function ResourceCard({
   group,
   prefixes,
-  quads,
+  subjectGroups,
+  blankNodeParents,
   subjectIds,
   nested = false,
   visited = new Set(),
@@ -91,14 +106,14 @@ function ResourceCard({
             </dt>
             <dd>
               {quad.object.termType === 'BlankNode' && !nextVisited.has(quad.object.id)
+                && nextVisited.size < 8 && blankNodeParents.get(quad.object.id) === quad
+                && subjectGroups.has(quad.object.id)
                 ? (
                   <ResourceCard
-                    group={{
-                      term: quad.object,
-                      rows: blankNodeChildren(quads, quad.object.id),
-                    }}
+                    group={subjectGroups.get(quad.object.id)}
                     prefixes={prefixes}
-                    quads={quads}
+                    subjectGroups={subjectGroups}
+                    blankNodeParents={blankNodeParents}
                     subjectIds={subjectIds}
                     nested
                     visited={nextVisited}

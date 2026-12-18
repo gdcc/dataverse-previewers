@@ -1,13 +1,13 @@
 import { Parser } from 'n3';
 
-function parserFormat(contentType) {
+export function parserFormat(contentType) {
   if (/n-quads/i.test(contentType)) return 'N-Quads';
   if (/trig/i.test(contentType)) return 'TriG';
   if (/n-triples/i.test(contentType)) return 'N-Triples';
   return 'Turtle';
 }
 
-function diagnosticFromError(error) {
+export function diagnosticFromError(error) {
   // extracts a source line number from an N3 parser error message
   const lineMatch = error?.message?.match(/line\s+(\d+)(?:\s+at|[,:])/i);
   const contextLine = error?.context?.line;
@@ -38,7 +38,7 @@ export function parseRdf(source, options = {}) {
   }
 }
 
-const commonPrefixes = {
+export const commonPrefixes = {
   rdf: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#',
   rdfs: 'http://www.w3.org/2000/01/rdf-schema#',
   xsd: 'http://www.w3.org/2001/XMLSchema#',
