@@ -5,7 +5,7 @@ using Dataverse's external-tool parameters and renders it through three views:
 
 - **Source**: syntax-highlighted Turtle/RDF with inline parse errors.
 - **Resources**: subject cards with shortened IRIs, linked resources, literals,
-  and nested blank nodes.
+  and nested blank nodes. External links end with a small external-link icon.
 - **Graph**: a filterable graph overview for exploring relationships without
   overwhelming the view when an RDF file contains many nodes.
 
