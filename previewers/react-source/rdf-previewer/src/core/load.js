@@ -103,6 +103,7 @@ export async function loadRdfStream(stream, { contentType = '', onProgress = () 
   onProgress({ quads: totalQuads, bytes });
 
   return {
+    store,
     quads,
     totalQuads,
     prefixes,

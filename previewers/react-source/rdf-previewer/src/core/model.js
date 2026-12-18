@@ -42,7 +42,7 @@ export function termLabel(term, prefixes) {
   return `_:${term.value}`;
 }
 
-export function buildGraph(quads) {
+export function buildGraph(quads, maxQuads = Infinity) {
   const nodeTerms = new Map();
   const edges = [];
 
@@ -52,6 +52,7 @@ export function buildGraph(quads) {
   };
 
   for (const quad of quads) {
+    if (edges.length === maxQuads) break;
     addNode(quad.subject);
     addNode(quad.object);
     edges.push({

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { once } from 'node:events';
+import { Worker } from 'node:worker_threads';
 import { DataFactory } from 'n3';
 
 import {
@@ -43,7 +45,7 @@ test('streams split UTF-8, prefixes, literals, blank nodes and named graphs with
   assert.equal(quads[2].object.datatype.value, 'https://example.org/number');
 });
 
-test('cancels reading at 100,000 stored quads and returns only the first 10,000 for display', async () => {
+test('cancels reading at the Store limit and returns only the first 10,000 for preview', async () => {
   let next = 0;
   let cancelled = false;
   const progress = [];
@@ -67,6 +69,7 @@ test('cancels reading at 100,000 stored quads and returns only the first 10,000 
   assert.equal(cancelled, true);
   assert.ok(next <= MAX_QUADS + 500);
   assert.equal(result.totalQuads, MAX_QUADS);
+  assert.equal(result.store.size, MAX_QUADS);
   assert.equal(result.quads.length, MAX_VISIBLE_QUADS);
   assert.equal(result.quads[0].subject.value, 'urn:s0');
   assert.equal(result.quads.at(-1).subject.value, 'urn:s9999');
@@ -76,6 +79,69 @@ test('cancels reading at 100,000 stored quads and returns only the first 10,000 
   assert.deepEqual(result.errors, []);
   assert.equal(progress[0].quads, 0);
   assert.equal(progress.at(-1).quads, MAX_QUADS);
+});
+
+test('loading worker defaults to 10,000 graph quads and honors larger limits without refetching', { timeout: 10_000 }, async (t) => {
+  const source = Array.from({ length: MAX_VISIBLE_QUADS + 1 }, (_, index) => (
+    `<https://example.org/s${index}> <https://example.org/p> <https://example.org/o> .`
+  )).join('\n');
+  const worker = new Worker(`
+    const { parentPort, workerData } = require('node:worker_threads');
+    let fetchCount = 0;
+    globalThis.fetch = async () => {
+      fetchCount++;
+      return new Response(workerData.source, { headers: { 'Content-Type': 'text/turtle' } });
+    };
+    globalThis.self = {
+      postMessage: (data) => parentPort.postMessage({ ...data, fetchCount }),
+    };
+    import(workerData.module).then(() => {
+      parentPort.on('message', (data) => self.onmessage({ data }));
+      self.onmessage({ data: { search: '?siteUrl=https://example.org&fileid=1' } });
+    });
+  `, {
+    eval: true,
+    workerData: {
+      module: new URL('./rdf.worker.js', import.meta.url).href,
+      source,
+    },
+  });
+  t.after(() => worker.terminate());
+  const loaded = await new Promise((resolve, reject) => {
+    worker.on('error', reject);
+    worker.on('message', (data) => {
+      if (data.type === 'done') resolve(data);
+      if (data.type === 'error') reject(new Error(data.message));
+    });
+  });
+  assert.equal(loaded.quads.length, MAX_VISIBLE_QUADS);
+  assert.equal(loaded.totalQuads, MAX_VISIBLE_QUADS + 1);
+  assert.equal('store' in loaded, false);
+  assert.equal(loaded.quads.some((quad) => quad.subject.value.endsWith('/s10000')), false);
+
+  for (const [requestId, quadLimit] of [undefined, MAX_VISIBLE_QUADS + 1, MAX_QUADS, MAX_VISIBLE_QUADS].entries()) {
+    const response = once(worker, 'message');
+    worker.postMessage({ type: 'full-graph', quadLimit, requestId });
+    const [result] = await response;
+    const expectedQuads = Math.min(quadLimit ?? MAX_VISIBLE_QUADS, loaded.totalQuads);
+    assert.equal(result.type, 'full-graph');
+    assert.equal(result.requestId, requestId);
+    assert.equal(result.quadLimit, quadLimit ?? MAX_VISIBLE_QUADS);
+    assert.equal(result.fetchCount, 1);
+    assert.equal(result.model.edges.length, expectedQuads);
+    assert.equal(result.model.nodes.some((node) => (
+      node.term.value === 'https://example.org/s10000'
+    )), expectedQuads > MAX_VISIBLE_QUADS);
+    assert.equal(result.model.edges.at(-1).predicate.value, 'https://example.org/p');
+  }
+  for (const quadLimit of [MAX_VISIBLE_QUADS - 1, MAX_QUADS + 1, 25_000.5]) {
+    const response = once(worker, 'message');
+    worker.postMessage({ type: 'full-graph', quadLimit, requestId: 'invalid' });
+    const [result] = await response;
+    assert.equal(result.type, 'graph-error');
+    assert.equal(result.requestId, 'invalid');
+    assert.match(result.message, /graph quad limit must be an integer between/);
+  }
 });
 
 test('stops within a chunk at the limit without parsing a malformed remainder', async () => {

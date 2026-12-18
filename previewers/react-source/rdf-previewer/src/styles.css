@@ -19,7 +19,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -169,6 +170,10 @@ input {
 
 .filter-control input {
   width: min(360px, 50vw);
+}
+
+.filter-control input,
+.filter-control select {
   border: 1px solid #bdcbd1;
   border-radius: 5px;
   padding: 7px 10px;
@@ -176,9 +181,14 @@ input {
   outline: none;
 }
 
-.filter-control input:focus {
+.filter-control input:focus,
+.filter-control select:focus {
   border-color: #0d83a8;
   box-shadow: 0 0 0 3px rgba(13, 131, 168, 0.14);
+}
+
+.graph-view .view-toolbar {
+  flex-wrap: wrap;
 }
 
 /* SourceView */
@@ -198,8 +208,7 @@ input {
   padding-left: 20px;
 }
 
-.code-frame,
-.graph-frame {
+.code-frame {
   overflow: auto;
 }
 
@@ -370,45 +379,13 @@ input {
 /* GraphView */
 
 .graph-frame {
+  position: relative;
+  height: 560px;
+  overflow: hidden;
   margin: 0 18px 24px;
   border: 1px solid #dce4e7;
   border-radius: 8px;
   background: #fbfcfd;
-}
-
-.graph-frame svg {
-  display: block;
-  width: 100%;
-  min-width: 720px;
-}
-
-.graph-edge {
-  stroke: #aabac2;
-  stroke-width: 1.2;
-}
-
-#arrow path {
-  fill: #aabac2;
-}
-
-.graph-node circle {
-  fill: #1184a9;
-  stroke: #fff;
-  stroke-width: 2;
-}
-
-.graph-node.literal circle {
-  fill: #d58a20;
-}
-
-.graph-node.blanknode circle {
-  fill: #8652ac;
-}
-
-.graph-node text {
-  fill: #344955;
-  font-size: 11px;
-  text-anchor: middle;
 }
 
 /* Loading, error, and empty states */

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DataFactory } from 'n3';
 
 import RdfWorker from './core/rdf.worker.js?worker&inline';
+import { MAX_QUADS, MAX_VISIBLE_QUADS } from './core/load';
 import GraphView from './views/GraphView';
 import ResourceView from './views/ResourceView';
 import SourceView from './views/SourceView';
@@ -23,6 +24,12 @@ export default function RDFPreviewer() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('resources');
+  const [fullGraph, setFullGraph] = useState(null);
+  const [graphQuadLimit, setGraphQuadLimit] = useState(MAX_VISIBLE_QUADS);
+  const [fullGraphLoading, setFullGraphLoading] = useState(false);
+  const [fullGraphError, setFullGraphError] = useState('');
+  const workerRef = useRef(null);
+  const graphRequestIdRef = useRef(0);
 
   useEffect(() => {
     let worker;
@@ -30,9 +37,12 @@ export default function RDFPreviewer() {
       setError(message);
       setLoading(false);
       worker?.terminate();
+      workerRef.current = null;
+      setFullGraphLoading(false);
     }
     try {
       worker = new RdfWorker();
+      workerRef.current = worker;
       worker.onmessage = ({ data }) => {
         if (data.type === 'metadata') {
           setContentType(data.contentType);
@@ -44,7 +54,14 @@ export default function RDFPreviewer() {
           setFileSize(data.size);
           if (data.errors.length) setActiveTab('source');
           setLoading(false);
-          worker.terminate();
+        } else if (data.type === 'full-graph') {
+          if (data.requestId !== graphRequestIdRef.current) return;
+          setFullGraph({ model: data.model, quadLimit: data.quadLimit });
+          setFullGraphLoading(false);
+        } else if (data.type === 'graph-error') {
+          if (data.requestId !== graphRequestIdRef.current) return;
+          setFullGraphError(data.message);
+          setFullGraphLoading(false);
         } else if (data.type === 'error') {
           fail(data.message);
         }
@@ -57,8 +74,28 @@ export default function RDFPreviewer() {
     }
     return () => {
       worker?.terminate();
+      workerRef.current = null;
     };
   }, []);
+
+  function requestFullGraph(quadLimit = graphQuadLimit) {
+    if (fullGraphLoading && quadLimit === graphQuadLimit) return;
+    const requestId = ++graphRequestIdRef.current;
+    setGraphQuadLimit(quadLimit);
+    setFullGraphError('');
+    setFullGraphLoading(false);
+    if (quadLimit === MAX_VISIBLE_QUADS || fullGraph?.quadLimit === quadLimit) return;
+    if (!workerRef.current) {
+      setFullGraphError('The RDF background loader is no longer available.');
+      return;
+    }
+    try {
+      workerRef.current.postMessage({ type: 'full-graph', quadLimit, requestId });
+      setFullGraphLoading(true);
+    } catch (reason) {
+      setFullGraphError(reason instanceof Error ? reason.message : 'Could not request the force-directed graph.');
+    }
+  }
 
   return (
     <main className="rdf-app">
@@ -88,7 +125,7 @@ export default function RDFPreviewer() {
         <div className="loading-status" role="status">
           <span className="spinner" aria-hidden="true" />
           <span>
-            Loading RDF file… {progress.quads.toLocaleString()} / 100,000 quads
+            Loading RDF file… {progress.quads.toLocaleString()} / {MAX_QUADS.toLocaleString()} quads
             {progress.bytes > 0 && ` · ${formatFileSize(progress.bytes)} received`}
           </span>
         </div>
@@ -97,9 +134,11 @@ export default function RDFPreviewer() {
       {!loading && !error && parsed && (
         <>
           <p className="preview-status" role="status">
-            {parsed.truncated && 'Loading stopped at the 100,000-quad preview limit. '}
-            Showing {parsed.quads.length.toLocaleString()} of {parsed.totalQuads.toLocaleString()} loaded quads.
-            {parsed.totalQuads > parsed.quads.length && ' Views are limited to 10,000 quads.'}
+            {parsed.truncated && `Loading stopped at the ${MAX_QUADS.toLocaleString()}-quad Store limit. `}
+            {parsed.totalQuads.toLocaleString()} quads loaded.
+            {parsed.totalQuads > parsed.quads.length && (
+              ` Resources and graphs default to ${MAX_VISIBLE_QUADS.toLocaleString()} quads; increase the force-directed quad limit to use more.`
+            )}
             {parsed.errors.length > 0 && ' Loading stopped because of an RDF syntax error.'}
           </p>
           <nav className="tabs" aria-label="RDF preview views">
@@ -127,7 +166,15 @@ export default function RDFPreviewer() {
               <ResourceView quads={parsed.quads} prefixes={parsed.prefixes} />
             )}
             {activeTab === 'graph' && (
-              <GraphView quads={parsed.quads} prefixes={parsed.prefixes} />
+              <GraphView
+                quads={parsed.quads}
+                prefixes={parsed.prefixes}
+                fullModel={fullGraph?.quadLimit === graphQuadLimit ? fullGraph.model : null}
+                quadLimit={graphQuadLimit}
+                fullGraphLoading={fullGraphLoading}
+                fullGraphError={fullGraphError}
+                onRequestFullGraph={requestFullGraph}
+              />
             )}
           </section>
         </>
