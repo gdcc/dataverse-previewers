@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
+import { Store } from 'n3';
 
 import { buildGraph, groupBySubject, shortenIri } from './model.js';
 import { parseRdf } from './parse.js';
+import { queryOverview, summarizeOverview } from './overview.js';
 import {
   createGraphIndex, createGraphPreview, expandNode, getNodeRelationships, hiddenNeighborCount,
   revealNode, searchNodes,
@@ -36,6 +38,30 @@ test('builds graph nodes and predicate edges', () => {
   assert.equal(graph.nodes.length, 2);
   assert.equal(graph.edges.length, 1);
   assert.equal(graph.edges[0].predicate.value, 'urn:p');
+});
+
+test('ranks RDF facets and counts typed literals only within the selected class', () => {
+  const { quads, errors } = parseRdf(`
+    <urn:alice> a <urn:Person>; <urn:score> 3, "3", <urn:other> .
+    <urn:bob> a <urn:Person>; <urn:score> 3 .
+    <urn:other> a <urn:Other>; <urn:score> 9; <urn:exclusive> "hidden" .
+    <urn:g> { <urn:alice> a <urn:Person> . }
+    ${Array.from({ length: 11 }, (_, i) => `<urn:extra${i}> a <urn:Class${i}> .`).join('\n')}
+  `, { format: 'TriG' });
+  assert.deepEqual(errors, []);
+  const store = new Store(quads);
+  const summary = summarizeOverview(store);
+  assert.deepEqual([summary.subjects, summary.predicates, summary.objects], [14, 3, 18]);
+  assert.equal(summary.classes.length, 10);
+  assert.deepEqual(summary.classes.slice(0, 1).map(({ id, count }) => [id, count]), [['urn:Person', 2]]);
+  const scoped = queryOverview(store, summary, 'urn:Person', 'urn:score');
+  assert.ok(!scoped.properties.some(({ id }) => id === 'urn:exclusive'));
+  assert.equal(scoped.valueCount, 2);
+  assert.deepEqual(scoped.values.map(({ term, count }) => [term.datatype.value, count]), [
+    ['http://www.w3.org/2001/XMLSchema#integer', 2],
+    ['http://www.w3.org/2001/XMLSchema#string', 1],
+  ]);
+  assert.ok(queryOverview(store, summary, null, 'urn:score').values.some(({ term }) => term.value === '9'));
 });
 
 test('limits the circular preview to 60 nodes and filters before applying the cap', () => {

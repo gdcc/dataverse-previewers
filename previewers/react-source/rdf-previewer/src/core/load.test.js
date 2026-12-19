@@ -119,6 +119,15 @@ test('loading worker defaults to 10,000 graph quads and honors larger limits wit
   assert.equal('store' in loaded, false);
   assert.equal(loaded.quads.some((quad) => quad.subject.value.endsWith('/s10000')), false);
 
+  const overviewResponse = once(worker, 'message');
+  worker.postMessage({ type: 'overview', classId: null, propertyId: null, requestId: 'overview' });
+  const [overview] = await overviewResponse;
+  assert.equal(overview.type, 'overview');
+  assert.equal(overview.requestId, 'overview');
+  assert.equal(overview.summary.subjects, MAX_VISIBLE_QUADS + 1);
+  assert.equal(overview.facets.properties[0].count, MAX_VISIBLE_QUADS + 1);
+  assert.equal(overview.fetchCount, 1);
+
   for (const [requestId, quadLimit] of [undefined, MAX_VISIBLE_QUADS + 1, MAX_QUADS, MAX_VISIBLE_QUADS].entries()) {
     const response = once(worker, 'message');
     worker.postMessage({ type: 'full-graph', quadLimit, requestId });

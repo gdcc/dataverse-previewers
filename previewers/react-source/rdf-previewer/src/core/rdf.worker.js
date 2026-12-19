@@ -1,10 +1,28 @@
 import { fetchDataverseResponse } from './dataverse.js';
 import { loadRdfStream, MAX_QUADS, MAX_VISIBLE_QUADS } from './load.js';
 import { buildGraph } from './model.js';
+import { queryOverview, summarizeOverview } from './overview.js';
 
 let store;
+let overviewSummary;
 
 self.onmessage = async ({ data }) => {
+  if (data.type === 'overview') {
+    const { requestId, classId, propertyId } = data;
+    try {
+      if (!store) throw new Error('The RDF Store is not ready.');
+      overviewSummary ??= summarizeOverview(store);
+      const facets = queryOverview(store, overviewSummary, classId, propertyId);
+      self.postMessage({ type: 'overview', requestId, summary: overviewSummary, facets });
+    } catch (reason) {
+      self.postMessage({
+        type: 'overview-error',
+        requestId,
+        message: reason instanceof Error ? reason.message : 'Could not prepare the RDF overview.',
+      });
+    }
+    return;
+  }
   if (data.type === 'full-graph') {
     try {
       const quadLimit = data.quadLimit ?? MAX_VISIBLE_QUADS;
@@ -33,6 +51,7 @@ self.onmessage = async ({ data }) => {
       onProgress: (progress) => self.postMessage({ type: 'progress', ...progress }),
     });
     store = loadedStore;
+    overviewSummary = undefined;
     self.postMessage({
       type: 'done',
       ...result,

@@ -111,6 +111,7 @@ select {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   border-bottom: 1px solid #cbd6dc;
 }
@@ -189,6 +190,87 @@ select {
 
 .graph-view .view-toolbar {
   flex-wrap: wrap;
+}
+
+/* Overview */
+
+.overview-content {
+  padding: 18px;
+  color: #526773;
+  overflow-wrap: anywhere;
+}
+
+.overview-facets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.overview-facet {
+  padding: 12px;
+  border: 1px solid #dce4e7;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.overview-facet h3 {
+  margin: 0 0 8px;
+  color: #243d49;
+  font-size: 0.95rem;
+}
+
+.overview-facet ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.overview-facet li,
+.overview-facet li button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.overview-facet li {
+  padding: 4px 0;
+  border-bottom: 1px solid #e1e7ea;
+}
+
+.overview-facet li button {
+  width: 100%;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.overview-facet li strong {
+  flex: none;
+  white-space: nowrap;
+}
+
+.overview-facet li button:hover:not(:disabled),
+.overview-facet li button[aria-pressed="true"] {
+  background: #e9f5f9;
+  color: #075c78;
+}
+
+.overview-clear,
+.overview-diagnostics-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: #0b6f8f;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.overview-clear {
+  margin-top: 8px;
 }
 
 /* SourceView */

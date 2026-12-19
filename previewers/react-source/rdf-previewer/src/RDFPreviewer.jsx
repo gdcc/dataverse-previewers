@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DataFactory } from 'n3';
 
 import RdfWorker from './core/rdf.worker.js?worker&inline';
 import { MAX_QUADS, MAX_VISIBLE_QUADS } from './core/load';
 import GraphView from './views/GraphView';
+import OverviewView from './views/OverviewView';
 import ResourceView from './views/ResourceView';
 import SourceView from './views/SourceView';
 
 const tabs = [
+  { id: 'overview', label: 'Overview' },
   { id: 'resources', label: 'Resources' },
   { id: 'source', label: 'Source' },
   { id: 'graph', label: 'Graph' },
@@ -23,12 +25,16 @@ export default function RDFPreviewer() {
   const [fileSize, setFileSize] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('resources');
+  const [activeTab, setActiveTab] = useState('overview');
+  const [overview, setOverview] = useState(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [overviewError, setOverviewError] = useState('');
   const [fullGraph, setFullGraph] = useState(null);
   const [graphQuadLimit, setGraphQuadLimit] = useState(MAX_VISIBLE_QUADS);
   const [fullGraphLoading, setFullGraphLoading] = useState(false);
   const [fullGraphError, setFullGraphError] = useState('');
   const workerRef = useRef(null);
+  const overviewRequestIdRef = useRef(0);
   const graphRequestIdRef = useRef(0);
 
   useEffect(() => {
@@ -52,8 +58,12 @@ export default function RDFPreviewer() {
         } else if (data.type === 'done') {
           setParsed({ ...data, quads: data.quads.map((quad) => DataFactory.fromQuad(quad)) });
           setFileSize(data.size);
-          if (data.errors.length) setActiveTab('source');
           setLoading(false);
+        } else if (data.type === 'overview' || data.type === 'overview-error') {
+          if (data.requestId !== overviewRequestIdRef.current) return;
+          if (data.type === 'overview') setOverview(data);
+          else setOverviewError(data.message);
+          setOverviewLoading(false);
         } else if (data.type === 'full-graph') {
           if (data.requestId !== graphRequestIdRef.current) return;
           setFullGraph({ model: data.model, quadLimit: data.quadLimit });
@@ -77,6 +87,23 @@ export default function RDFPreviewer() {
       workerRef.current = null;
     };
   }, []);
+
+  const requestOverview = useCallback((classId = null, propertyId = null) => {
+    const requestId = ++overviewRequestIdRef.current;
+    setOverviewError('');
+    setOverviewLoading(true);
+    try {
+      if (!workerRef.current) throw new Error('The RDF background loader is no longer available.');
+      workerRef.current.postMessage({ type: 'overview', requestId, classId, propertyId });
+    } catch (reason) {
+      setOverviewError(reason instanceof Error ? reason.message : 'Could not request the RDF overview.');
+      setOverviewLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (parsed) requestOverview();
+  }, [parsed, requestOverview]);
 
   function requestFullGraph(quadLimit = graphQuadLimit) {
     if (fullGraphLoading && quadLimit === graphQuadLimit) return;
@@ -139,7 +166,13 @@ export default function RDFPreviewer() {
             {parsed.totalQuads > parsed.quads.length && (
               ` Resources and graphs default to ${MAX_VISIBLE_QUADS.toLocaleString()} quads; increase the force-directed quad limit to use more.`
             )}
-            {parsed.errors.length > 0 && ' Loading stopped because of an RDF syntax error.'}
+            {parsed.errors.length > 0 && (
+              <> Loading stopped because of an RDF syntax error.{' '}
+                <button type="button" className="overview-diagnostics-link" onClick={() => setActiveTab('source')}>
+                  View parse errors
+                </button>
+              </>
+            )}
           </p>
           <nav className="tabs" aria-label="RDF preview views">
             {tabs.map((tab) => (
@@ -155,6 +188,15 @@ export default function RDFPreviewer() {
             ))}
           </nav>
           <section className="view-panel">
+            {activeTab === 'overview' && (
+              <OverviewView
+                data={overview}
+                prefixes={parsed.prefixes}
+                loading={overviewLoading}
+                error={overviewError}
+                onRequest={requestOverview}
+              />
+            )}
             {activeTab === 'source' && (
               <SourceView
                 source={parsed.source}

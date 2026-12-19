@@ -1,8 +1,14 @@
 # Dataverse RDF Previewer
 
 A React-based previewer for RDF files hosted by Dataverse. It retrieves the file
-using Dataverse's external-tool parameters and renders it through three views:
+using Dataverse's external-tool parameters and renders it through four views:
 
+- **Overview** (default): counts unique subjects, predicates, and objects across
+  all loaded quads, including those outside the Resources preview. The top ten
+  RDF classes are ranked by distinct subjects and properties by quad count.
+  Select a class to see properties of its members, then select a property to see
+  its top literal values and their frequencies. Without a class selection, property
+  and value counts cover the entire loaded dataset.
 - **Source**: syntax-highlighted Turtle/RDF with inline parse errors.
 - **Resources**: subject cards with shortened IRIs, linked resources, literals,
   and nested blank nodes. External links end with a small external-link icon.
