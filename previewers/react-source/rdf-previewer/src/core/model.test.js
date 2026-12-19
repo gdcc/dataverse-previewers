@@ -5,7 +5,10 @@ import { Worker } from 'node:worker_threads';
 
 import { buildGraph, groupBySubject, shortenIri } from './model.js';
 import { parseRdf } from './parse.js';
-import { createGraphPreview } from './graph.js';
+import {
+  createGraphIndex, createGraphPreview, expandNode, getNodeRelationships, hiddenNeighborCount,
+  revealNode, searchNodes,
+} from './graph.js';
 
 test('parses Turtle and groups quads by subject', () => {
   const parsed = parseRdf(`
@@ -86,12 +89,107 @@ test('preserves parallel predicates, reverse edges, self-loops and RDF node colo
   assert.equal(graph.outEdges(a, a).length, 1);
   assert.equal(graph.getNodeAttribute(a, 'label'), 'ex:a');
   assert.equal(graph.getNodeAttribute(a, 'color'), '#1184a9');
-  assert.equal(graph.getNodeAttribute('Literal:Ada', 'color'), '#d58a20');
+  const literal = graph.findNode((id) => id.startsWith('Literal:'));
+  assert.equal(graph.getNodeAttribute(literal, 'color'), '#d58a20');
   const blank = graph.findNode((id) => id.startsWith('BlankNode:'));
   assert.equal(graph.getNodeAttribute(blank, 'color'), '#8652ac');
   assert.deepEqual(graph.outEdges(a, b).map(
     (edge) => graph.getEdgeAttribute(edge, 'label'),
   ).sort(), ['ex:p', 'ex:q']);
+});
+
+test('styles graph nodes by rdf:type and term kind with a legend', () => {
+  const { quads, prefixes } = parseRdf(`
+    @prefix ex: <https://example.org/> .
+    ex:a a ex:Person ; ex:name "Ada" ; ex:knows ex:b, _:c .
+    ex:b a ex:Person, ex:Agent .
+    _:c a ex:Agent .
+    ex:d ex:p ex:a .
+  `);
+  const index = createGraphIndex(buildGraph(quads), prefixes);
+  const node = (id) => index.nodes.get(id);
+  const a = node('NamedNode:https://example.org/a');
+  const b = node('NamedNode:https://example.org/b');
+  const c = [...index.nodes.values()].find(({ term }) => term.termType === 'BlankNode');
+  assert.equal(a.styleKey, 'type:NamedNode:https://example.org/Person');
+  assert.equal(b.styleKey, 'type:NamedNode:https://example.org/Agent', 'frequency ties are broken by IRI');
+  assert.notEqual(a.color, b.color);
+  assert.equal(c.shape, 'diamond');
+  assert.notEqual(c.color, '#8652ac');
+  assert.equal([...index.nodes.values()].find(({ term }) => term.termType === 'Literal').shape, 'square');
+  assert.equal(node('NamedNode:https://example.org/Person').styleKey, 'class');
+  assert.equal(node('NamedNode:https://example.org/d').styleKey, 'resource');
+  assert.ok(node('NamedNode:https://example.org/Person').size > node('NamedNode:https://example.org/d').size);
+  assert.deepEqual(index.legend.map(({ key }) => key), [
+    'type:NamedNode:https://example.org/Agent', 'type:NamedNode:https://example.org/Person',
+    'resource', 'class', 'literal',
+  ]);
+  const { graph } = createGraphPreview(index.model, prefixes, '', 'circular', index);
+  assert.equal(graph.getNodeAttribute(c.id, 'shape'), 'diamond');
+  assert.equal(graph.getNodeAttribute(a.id, 'styleKey'), a.styleKey);
+});
+
+test('expands hidden neighbors in batches and reveals or searches any indexed node', () => {
+  const { quads, prefixes } = parseRdf([
+    ...Array.from({ length: 70 }, (_, i) => `<urn:hub> <urn:p> <urn:leaf${i}> .`),
+    '<urn:leaf69> <urn:q> <urn:far> .',
+    '<urn:leaf0> <urn:q> <urn:leaf1> .',
+  ].join('\n'));
+  const index = createGraphIndex(buildGraph(quads), prefixes);
+  const { graph } = createGraphPreview(index.model, prefixes, 'hub', 'circular', index);
+  const hub = 'NamedNode:urn:hub';
+  assert.equal(graph.order, 1);
+  assert.equal(hiddenNeighborCount(graph, index, hub), 70);
+
+  assert.equal(expandNode(graph, index, hub).length, 50);
+  assert.equal(graph.order, 51);
+  assert.equal(graph.size, 51, 'edges between newly added neighbors are included');
+  assert.equal(hiddenNeighborCount(graph, index, hub), 20);
+  assert.equal(expandNode(graph, index, hub).length, 20);
+  assert.deepEqual(expandNode(graph, index, hub), []);
+  graph.forEachNode((id, { x, y }) => assert.ok(Number.isFinite(x) && Number.isFinite(y)));
+
+  assert.deepEqual(searchNodes(index, 'FAR').map(({ id }) => id), ['NamedNode:urn:far']);
+  assert.equal(searchNodes(index, 'leaf').length, 8);
+  assert.equal(revealNode(graph, index, 'NamedNode:urn:far'), true);
+  assert.equal(revealNode(graph, index, 'NamedNode:urn:far'), false);
+  assert.equal(graph.outEdges('NamedNode:urn:leaf69', 'NamedNode:urn:far').length, 1);
+});
+
+test('keeps literal language and datatype distinct for graph inspection', () => {
+  const { quads } = parseRdf('<urn:a> <urn:p> "1"@en, "1"@fr, "1"^^<urn:number>, "1" .');
+  const model = buildGraph(quads);
+  const literals = model.nodes.filter(({ term }) => term.termType === 'Literal');
+  assert.equal(literals.length, 4);
+  assert.equal(new Set(model.edges.map(({ target }) => target)).size, 4);
+  assert.deepEqual(literals.map(({ term }) => term.language || term.datatype.value), [
+    'en', 'fr', 'urn:number', 'http://www.w3.org/2001/XMLSchema#string',
+  ]);
+});
+
+test('inspects paged incoming, outgoing and self-loop relationships, including hidden edges', () => {
+  const { quads, prefixes, errors } = parseRdf(`
+    <urn:context> { <urn:apple> <urn:likes> <urn:pear> . }
+    <urn:peach> <urn:knows> <urn:apple> .
+    <urn:apple> <urn:same> <urn:apple> .
+  `, { format: 'TriG' });
+  assert.deepEqual(errors, []);
+  const model = buildGraph(quads);
+  const index = createGraphIndex(model, prefixes);
+  const node = index.nodes.get('NamedNode:urn:apple');
+  const { graph } = createGraphPreview(model, prefixes, 'apple', 'circular', index);
+  const first = getNodeRelationships(graph, index, node, 0, 2);
+  const last = getNodeRelationships(graph, index, node, 2, 2);
+  assert.deepEqual([...first, ...last].map(({ direction, other, shown }) => [direction, other.term.value, shown]), [
+    ['Outgoing', 'urn:pear', false],
+    ['Incoming', 'urn:peach', false],
+    ['Self-loop', 'urn:apple', true],
+  ]);
+  assert.equal(first[0].predicate.value, 'urn:likes');
+  assert.equal(first[0].graphName, 'urn:context');
+  revealNode(graph, index, first[0].other.id);
+  assert.equal(getNodeRelationships(graph, index, node, 0, 1)[0].shown, true);
+  assert.equal(graph.getEdgeAttribute(first[0].key, 'graphName'), 'urn:context');
 });
 
 test('computes finite force-directed positions for every full-graph node in a worker', { timeout: 10_000 }, async (t) => {

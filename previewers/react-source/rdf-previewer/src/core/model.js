@@ -49,22 +49,24 @@ export function buildGraph(quads, maxQuads = Infinity) {
   const addNode = (term) => {
     const key = termKey(term);
     if (!nodeTerms.has(key)) nodeTerms.set(key, term);
+    return key;
   };
 
   for (const quad of quads) {
     if (edges.length === maxQuads) break;
-    addNode(quad.subject);
-    addNode(quad.object);
-    edges.push({
-      source: termKey(quad.subject),
-      target: termKey(quad.object),
-      predicate: quad.predicate,
-    });
+    const source = addNode(quad.subject);
+    const target = addNode(quad.object);
+    const edge = { source, target, predicate: quad.predicate };
+    if (quad.graph.termType !== 'DefaultGraph') {
+      edge.graphName = quad.graph.termType === 'BlankNode' ? `_:${quad.graph.value}` : quad.graph.value;
+    }
+    edges.push(edge);
   }
 
   return { nodes: [...nodeTerms.entries()].map(([id, term]) => ({ id, term })), edges };
 }
 
 function termKey(term) {
-  return `${term.termType}:${term.value}`;
+  // N3's literal ID includes the language or datatype, not just the lexical value.
+  return `${term.termType}:${term.termType === 'Literal' ? term.id : term.value}`;
 }

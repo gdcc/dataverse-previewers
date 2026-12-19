@@ -14,9 +14,29 @@ using Dataverse's external-tool parameters and renders it through three views:
   graph. ForceAtlas2 runs 100
   iterations in an inline background worker; a status message indicates computation,
   and changing the filter/layout or leaving the tab cancels the previous worker.
-  Filter nodes by label, scroll to zoom, and drag the background to pan.
-  Named nodes, literals, and blank nodes retain their distinct colors; arrows show
-  relationship direction. Hover nodes or edges for full values or predicate IRIs.
+  Filter nodes by label to choose the starting nodes, scroll to zoom, and drag the
+  background to pan. Arrows show relationship direction. Hover nodes or edges for
+  full values or predicate IRIs. Exploration tools:
+  - **Type styling**: resources are colored by their most common `rdf:type` (top 8
+    types; others share one color), classes used as `rdf:type` objects are dark and
+    larger, untyped resources are blue circles, literals orange squares, and blank
+    nodes diamonds. Node size grows with the number of connections. Click a legend
+    entry to highlight that type.
+  - **Focus and dim**: click a node to bring it, its neighbors, and connecting edges
+    and labels in front of the dimmed graph. Hover a node or edge to bring its label
+    to the front, even if the item is dimmed. Click the background or press Escape
+    to clear the selection.
+  - **Inspector**: select a node or edge to see its RDF details beside the graph
+    (below it on narrow screens). Node details include the full value, RDF types,
+    literal language and datatype, and a paged list of incoming and outgoing
+    relationships from the current graph model, including hidden neighbors. Edge
+    details show the subject, predicate, object, and graph name. Select an endpoint
+    or neighbor to jump to it.
+  - **Neighborhood expansion**: double-click a node, or use the inspector button, to add
+    up to 50 hidden neighbors at a time from the loaded graph model around it.
+  - **Search and jump**: search any node of the loaded graph model by label or full
+    value; selecting a result reveals it if hidden, focuses it, and centers the view.
+  - **Reset graph** discards expansions and revealed nodes.
 
 RDF parsing and the source model are powered by N3. The application is built with
 Vite and produces the stable `RDFPreview.html`, `rdf.js`, and `rdf.css` files
@@ -59,7 +79,8 @@ The React-independent logic lives in `src/core/`:
 - `load.js` streams decoded RDF into a capped Store and prepares bounded view data.
 - `rdf.worker.js` retrieves and parses the file off the main thread.
 - `model.js` groups resources, formats RDF terms, and builds graph data.
-- `graph.js` prepares the circular or force-directed Graphology graph used by Sigma.
+- `graph.js` indexes graph models (labels, neighbors, `rdf:type` styling) and prepares,
+  expands, and searches the Graphology graph used by Sigma.
 - `layout.worker.js` computes the force-directed node positions.
 - `model.test.js` verifies the parser/model behavior.
 
