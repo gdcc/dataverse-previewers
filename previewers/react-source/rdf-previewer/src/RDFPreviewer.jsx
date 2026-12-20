@@ -88,13 +88,13 @@ export default function RDFPreviewer() {
     };
   }, []);
 
-  const requestOverview = useCallback((classId = null, propertyId = null) => {
+  const requestOverview = useCallback((classId = null, propertyPath = [], allProperties = false, valueLimit) => {
     const requestId = ++overviewRequestIdRef.current;
     setOverviewError('');
     setOverviewLoading(true);
     try {
       if (!workerRef.current) throw new Error('The RDF background loader is no longer available.');
-      workerRef.current.postMessage({ type: 'overview', requestId, classId, propertyId });
+      workerRef.current.postMessage({ type: 'overview', requestId, classId, propertyPath, allProperties, valueLimit });
     } catch (reason) {
       setOverviewError(reason instanceof Error ? reason.message : 'Could not request the RDF overview.');
       setOverviewLoading(false);

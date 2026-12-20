@@ -8,11 +8,11 @@ let overviewSummary;
 
 self.onmessage = async ({ data }) => {
   if (data.type === 'overview') {
-    const { requestId, classId, propertyId } = data;
+    const { requestId, classId, propertyPath, allProperties, valueLimit } = data;
     try {
       if (!store) throw new Error('The RDF Store is not ready.');
       overviewSummary ??= summarizeOverview(store);
-      const facets = queryOverview(store, overviewSummary, classId, propertyId);
+      const facets = queryOverview(store, overviewSummary, classId, propertyPath, allProperties, valueLimit);
       self.postMessage({ type: 'overview', requestId, summary: overviewSummary, facets });
     } catch (reason) {
       self.postMessage({

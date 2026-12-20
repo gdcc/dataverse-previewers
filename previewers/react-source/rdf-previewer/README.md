@@ -7,8 +7,13 @@ using Dataverse's external-tool parameters and renders it through four views:
   all loaded quads, including those outside the Resources preview. The top ten
   RDF classes are ranked by distinct subjects and properties by quad count.
   Select a class to see properties of its members, then select a property to see
-  its top literal values and their frequencies. Without a class selection, property
-  and value counts cover the entire loaded dataset.
+  its top literal values and their frequencies. Use **Show more** below the list
+  to load up to ten additional values at a time. If the property only links to resources,
+  the property list switches to the outgoing properties of those resources.
+  Use the path above the list to return to an earlier level. If more than ten
+  properties are available, **All properties** expands the list without changing
+  the class, path, or property selection.
+  Without a class selection, exploration starts from the entire loaded dataset.
 - **Source**: syntax-highlighted Turtle/RDF with inline parse errors.
 - **Resources**: subject cards with shortened IRIs, linked resources, literals,
   and nested blank nodes. External links end with a small external-link icon.

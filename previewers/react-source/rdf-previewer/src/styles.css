@@ -219,25 +219,26 @@ select {
   font-size: 0.95rem;
 }
 
-.overview-facet ol {
+.overview-facet > ol,
+.overview-path ol {
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
-.overview-facet li,
-.overview-facet li button {
+.overview-facet > ol > li,
+.overview-facet > ol > li button {
   display: flex;
   justify-content: space-between;
   gap: 8px;
 }
 
-.overview-facet li {
+.overview-facet > ol > li {
   padding: 4px 0;
   border-bottom: 1px solid #e1e7ea;
 }
 
-.overview-facet li button {
+.overview-facet > ol > li button {
   width: 100%;
   padding: 4px;
   border: 0;
@@ -248,17 +249,26 @@ select {
   cursor: pointer;
 }
 
-.overview-facet li strong {
+.overview-facet > ol > li strong {
   flex: none;
   white-space: nowrap;
 }
 
-.overview-facet li button:hover:not(:disabled),
-.overview-facet li button[aria-pressed="true"] {
+.overview-facet > ol > li button:hover:not(:disabled),
+.overview-facet > ol > li button[aria-pressed="true"] {
   background: #e9f5f9;
   color: #075c78;
 }
 
+.overview-path {
+  margin-bottom: 8px;
+}
+
+.overview-path li {
+  display: inline;
+}
+
+.overview-path button,
 .overview-clear,
 .overview-diagnostics-link {
   border: 0;

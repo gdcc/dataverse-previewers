@@ -1,9 +1,13 @@
 import { termLabel } from '../core/model';
+import { FACET_LIMIT } from '../core/overview';
 
 export default function OverviewView({ data, prefixes, loading, error, onRequest }) {
   const { summary, facets } = data ?? {};
   const selectedClass = summary?.classes.find(({ id }) => id === facets.classId);
   const selectedProperty = facets?.properties.find(({ id }) => id === facets.propertyId);
+  const pathIds = facets?.path.map(({ id }) => id);
+  const selectionPath = selectedProperty ? [...pathIds, selectedProperty.id] : pathIds;
+  const moreValues = facets ? Math.min(FACET_LIMIT, facets.valueCount - facets.values.length) : 0;
 
   return (
     <div>
@@ -25,27 +29,41 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
               empty="No RDF classes found."
               selected={facets.classId}
               onSelect={(id) => onRequest(id === facets.classId ? null : id)}
-              clearLabel="All classes"
+              onAction={facets.classId === null ? undefined : () => onRequest()}
+              actionLabel="All classes"
               prefixes={prefixes}
               loading={loading}
             />
             <Facet
-              title="Top 10 properties"
-              scope={selectedClass && `For ${termLabel(selectedClass.term, prefixes)}`}
+              title={facets.allProperties ? 'All properties' : 'Top 10 properties'}
+              scope={(selectedClass || pathIds.length > 0) && (
+                <PropertyPath
+                  selectedClass={selectedClass}
+                  path={facets.path}
+                  prefixes={prefixes}
+                  loading={loading}
+                  onNavigate={(depth) => onRequest(facets.classId, pathIds.slice(0, depth))}
+                />
+              )}
               entries={facets.properties}
-              empty="No properties found."
+              empty={pathIds.length ? 'No properties found on these linked resources.' : 'No properties found.'}
               selected={facets.propertyId}
-              onSelect={(id) => onRequest(facets.classId, id === facets.propertyId ? null : id)}
-              clearLabel="Clear property"
+              onSelect={(id) => onRequest(
+                facets.classId, id === facets.propertyId ? pathIds : [...pathIds, id], facets.allProperties,
+              )}
+              onAction={facets.propertyCount > facets.properties.length ? () => onRequest(
+                facets.classId, selectionPath, true, facets.values.length || undefined,
+              ) : undefined}
+              actionLabel="All properties"
               prefixes={prefixes}
               loading={loading}
             />
             <section className="overview-facet">
-              <h3>Top 10 literal values</h3>
+              <h3>Literal values</h3>
               {selectedProperty ? (
                 <>
                   <p title={selectedProperty.term.value}>
-                    {termLabel(selectedProperty.term, prefixes)}: {facets.valueCount.toLocaleString()} distinct literal values
+                    {termLabel(selectedProperty.term, prefixes)}: showing {facets.values.length.toLocaleString()} of {facets.valueCount.toLocaleString()} distinct literal values
                   </p>
                   {facets.values.length ? (
                     <ol>
@@ -60,8 +78,20 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
                       ))}
                     </ol>
                   ) : <p>No literal values in this selection.</p>}
+                  {moreValues > 0 && (
+                    <button
+                      type="button"
+                      className="overview-clear"
+                      disabled={loading}
+                      onClick={() => onRequest(
+                        facets.classId, selectionPath, facets.allProperties, facets.values.length + FACET_LIMIT,
+                      )}
+                    >
+                      Show {moreValues} more
+                    </button>
+                  )}
                 </>
-              ) : <p>Select a property to see its literal values.</p>}
+              ) : <p>Select a property to see its literal values or explore linked resources.</p>}
             </section>
           </div>
         </div>
@@ -70,11 +100,36 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
   );
 }
 
-function Facet({ title, scope, entries, empty, selected, onSelect, clearLabel, prefixes, loading }) {
+function PropertyPath({ selectedClass, path, prefixes, loading, onNavigate }) {
+  const terms = [selectedClass?.term, ...path.map(({ term }) => term)];
+  return (
+    <nav className="overview-path" aria-label="Property path">
+      <ol>
+        {terms.map((term, depth) => {
+          const label = term ? termLabel(term, prefixes) : 'All properties';
+          return (
+            <li key={depth}>
+              {depth > 0 && <span aria-hidden="true"> / </span>}
+              {depth === path.length ? (
+                <span aria-current="location" title={term?.value}>{label}</span>
+              ) : (
+                <button type="button" disabled={loading} onClick={() => onNavigate(depth)} title={term?.value}>
+                  {label}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function Facet({ title, scope, entries, empty, selected, onSelect, onAction, actionLabel, prefixes, loading }) {
   return (
     <section className="overview-facet">
       <h3>{title}</h3>
-      {scope && <p>{scope}</p>}
+      {scope}
       {entries.length ? (
         <ol>
           {entries.map(({ id, term, count }) => (
@@ -87,9 +142,9 @@ function Facet({ title, scope, entries, empty, selected, onSelect, clearLabel, p
           ))}
         </ol>
       ) : <p>{empty}</p>}
-      {selected !== null && (
-        <button type="button" className="overview-clear" disabled={loading} onClick={() => onSelect(selected)}>
-          {clearLabel}
+      {onAction && (
+        <button type="button" className="overview-clear" disabled={loading} onClick={onAction}>
+          {actionLabel}
         </button>
       )}
     </section>

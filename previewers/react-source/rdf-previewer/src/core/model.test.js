@@ -54,14 +54,91 @@ test('ranks RDF facets and counts typed literals only within the selected class'
   assert.deepEqual([summary.subjects, summary.predicates, summary.objects], [14, 3, 18]);
   assert.equal(summary.classes.length, 10);
   assert.deepEqual(summary.classes.slice(0, 1).map(({ id, count }) => [id, count]), [['urn:Person', 2]]);
-  const scoped = queryOverview(store, summary, 'urn:Person', 'urn:score');
+  const scoped = queryOverview(store, summary, 'urn:Person', ['urn:score']);
   assert.ok(!scoped.properties.some(({ id }) => id === 'urn:exclusive'));
+  assert.deepEqual(scoped.path, [], 'a property with both literals and links stays in the value preview');
+  assert.equal(scoped.propertyId, 'urn:score');
   assert.equal(scoped.valueCount, 2);
   assert.deepEqual(scoped.values.map(({ term, count }) => [term.datatype.value, count]), [
     ['http://www.w3.org/2001/XMLSchema#integer', 2],
     ['http://www.w3.org/2001/XMLSchema#string', 1],
   ]);
-  assert.ok(queryOverview(store, summary, null, 'urn:score').values.some(({ term }) => term.value === '9'));
+  assert.ok(queryOverview(store, summary, null, ['urn:score']).values.some(({ term }) => term.value === '9'));
+});
+
+test('follows structured property paths to the properties of distinct linked resources', () => {
+  const { quads, errors } = parseRdf(`
+    <urn:alice> a <urn:Person>; <urn:profile> _:shared, <urn:public> .
+    <urn:bob> a <urn:Person>; <urn:profile> _:shared .
+    <urn:staff> a <urn:Staff>; <urn:profile> [ <urn:secret> "Private" ] .
+    _:shared <urn:name> "Shared"; <urn:address> [ <urn:city> "Delft" ] .
+    <urn:public> <urn:name> "Public"; <urn:missing> <urn:undescribed> .
+  `);
+  assert.deepEqual(errors, []);
+  const store = new Store(quads);
+  const summary = summarizeOverview(store);
+  const profile = queryOverview(store, summary, 'urn:Person', ['urn:profile']);
+  assert.deepEqual(profile.path.map(({ id }) => id), ['urn:profile']);
+  assert.deepEqual(profile.properties.map(({ id, count }) => [id, count]), [
+    ['urn:name', 2], ['urn:address', 1], ['urn:missing', 1],
+  ]);
+  assert.equal(profile.propertyId, null);
+
+  const city = queryOverview(store, summary, 'urn:Person', ['urn:profile', 'urn:address', 'urn:city']);
+  assert.deepEqual(city.path.map(({ id }) => id), ['urn:profile', 'urn:address']);
+  assert.deepEqual(city.properties.map(({ id }) => id), ['urn:city']);
+  assert.equal(city.propertyId, 'urn:city');
+  assert.deepEqual(city.values.map(({ term }) => term.value), ['Delft']);
+
+  const missing = queryOverview(store, summary, 'urn:Person', ['urn:profile', 'urn:missing']);
+  assert.deepEqual(missing.path.map(({ id }) => id), ['urn:profile', 'urn:missing']);
+  assert.deepEqual(missing.properties, []);
+});
+
+test('expands properties beyond the top ten without changing the property path or literal selection', () => {
+  const { quads } = parseRdf(`
+    <urn:alice> a <urn:Person>; <urn:profile> <urn:details> .
+    <urn:details> <urn:name> "Alice" .
+    ${Array.from({ length: 10 }, (_, i) => `<urn:details> <urn:p${i}> "${i}" .`).join('\n')}
+    <urn:unrelated> <urn:extra> "Outside path" .
+  `);
+  const store = new Store(quads);
+  const summary = summarizeOverview(store);
+  const selection = ['urn:profile', 'urn:name'];
+  const limited = queryOverview(store, summary, 'urn:Person', selection);
+  const expanded = queryOverview(store, summary, 'urn:Person', selection, true);
+
+  assert.equal(limited.propertyCount, 11);
+  assert.equal(limited.properties.length, 10);
+  assert.equal(expanded.properties.length, 11);
+  assert.deepEqual(expanded.properties.slice(0, 10), limited.properties);
+  assert.ok(!expanded.properties.some(({ id }) => id === 'urn:extra'));
+  assert.deepEqual(expanded.path, limited.path);
+  assert.equal(expanded.classId, 'urn:Person');
+  assert.equal(expanded.propertyId, 'urn:name');
+  assert.deepEqual(expanded.values.map(({ term }) => term.value), ['Alice']);
+
+  const classScope = queryOverview(store, summary, 'urn:Person', []);
+  assert.equal(classScope.propertyCount, classScope.properties.length);
+});
+
+test('returns successively larger ranked literal lists without changing the property scope', () => {
+  const { quads } = parseRdf(`
+    <urn:alice> a <urn:Person>; <urn:profile> <urn:details> .
+    ${Array.from({ length: 23 }, (_, i) => `<urn:details> <urn:tag> "tag${i}" .`).join('\n')}
+    <urn:bob> a <urn:Other>; <urn:profile> [ <urn:tag> "outside scope" ] .
+  `);
+  const store = new Store(quads);
+  const summary = summarizeOverview(store);
+  const selection = ['urn:profile', 'urn:tag'];
+  const first = queryOverview(store, summary, 'urn:Person', selection);
+  const next = queryOverview(store, summary, 'urn:Person', selection, false, 20);
+  const last = queryOverview(store, summary, 'urn:Person', selection, false, 30);
+  assert.deepEqual([first.values.length, next.values.length, last.values.length], [10, 20, 23]);
+  assert.deepEqual(first.values, next.values.slice(0, 10));
+  assert.deepEqual(next.values, last.values.slice(0, 20));
+  assert.equal(last.valueCount, 23);
+  assert.ok(!last.values.some(({ term }) => term.value === 'outside scope'));
 });
 
 test('limits the circular preview to 60 nodes and filters before applying the cap', () => {

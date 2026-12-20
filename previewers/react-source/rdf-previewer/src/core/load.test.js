@@ -120,7 +120,7 @@ test('loading worker defaults to 10,000 graph quads and honors larger limits wit
   assert.equal(loaded.quads.some((quad) => quad.subject.value.endsWith('/s10000')), false);
 
   const overviewResponse = once(worker, 'message');
-  worker.postMessage({ type: 'overview', classId: null, propertyId: null, requestId: 'overview' });
+  worker.postMessage({ type: 'overview', classId: null, propertyPath: [], requestId: 'overview' });
   const [overview] = await overviewResponse;
   assert.equal(overview.type, 'overview');
   assert.equal(overview.requestId, 'overview');
